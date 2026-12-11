@@ -36,10 +36,13 @@ p{margin:0;max-width:34em;text-shadow:0 1px 8px #000}
 .plate{bottom:0;width:260px;height:14px;background:#cfd6ff;border-radius:10px}
 .candle{position:absolute;bottom:140px;width:30px;height:70px;background:none;border:0;padding:0;cursor:pointer}
 .candle:before{content:"";position:absolute;left:11px;bottom:0;width:8px;height:44px;border-radius:3px;background:repeating-linear-gradient(135deg,#6ee7d8 0 6px,#fff 6px 11px)}
-.candle:after{content:"";position:absolute;left:8px;top:4px;width:14px;height:22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:radial-gradient(circle at 50% 70%,#fff 15%,#ffd24a 45%,#ff7a2f);box-shadow:0 0 20px 7px rgba(255,170,50,.6);animation:fl .35s ease-in-out infinite alternate}
+.candle:after{transform-origin:50% 100%;scale:var(--s,1);rotate:var(--r,0deg);content:"";position:absolute;left:8px;top:4px;width:14px;height:22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:radial-gradient(circle at 50% 70%,#fff 15%,#ffd24a 45%,#ff7a2f);box-shadow:0 0 20px 7px rgba(255,170,50,.6);animation:fl .35s ease-in-out infinite alternate}
 .candle.out:after{width:5px;height:12px;left:13px;top:12px;background:#aab;box-shadow:none;animation:smoke 1.4s forwards}
 @keyframes fl{to{transform:scale(.88,1.1) rotate(4deg)}}
 @keyframes smoke{to{transform:translate(8px,-34px) scale(3);opacity:0}}
+#meter{width:220px;height:12px;border-radius:8px;background:#ffffff22;overflow:hidden;flex:none}
+#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6ee7d8,#ffd36e,#ff6f86)}
+#meter[hidden]{display:none}
 /* sharlar */
 #balloons{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 26px}
 .bl{width:74px;height:92px;border:0;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;cursor:pointer;position:relative;background:radial-gradient(circle at 34% 28%,#fff9 0 8%,transparent 22%),var(--c);animation:bob 2.6s ease-in-out infinite;margin-bottom:26px;font-size:0}
@@ -68,6 +71,8 @@ p{margin:0;max-width:34em;text-shadow:0 1px 8px #000}
  <h2 id="ch">Tilak tila va shamlarni o'chir</h2>
  <div id="cake"><i class="tier plate"></i><i class="tier t1"></i><i class="tier t2"></i></div>
  <p id="cp">Har bir shamni bos yoki hammasini birdan pufla</p>
+ <button class="btn" id="mic">🎤 Haqiqatan puflayman</button>
+ <div id="meter" hidden><i></i></div>
  <button class="btn" id="blow">Puflash 🌬️</button>
 </section>
 
@@ -94,14 +99,14 @@ function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHe
 addEventListener('resize',resize);resize();
 
 /* ovoz */
-let ac,music=false,mt;
-function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();}
-function tone(f,t,d,v,type){const o=ac.createOscillator(),a=ac.createGain();o.type=type||'triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.02);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d+.05);}
-function boom(){if(!music||!ac)return;const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(R()*2-1)*(1-i/d.length)**3;n.buffer=b;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const a=ac.createGain();a.gain.value=.18;n.connect(f).connect(a).connect(ac.destination);n.start();}
+let ac,music=false,mt,master,listening=false;
+function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(!master){master=ac.createGain();master.gain.value=listening?0:1;master.connect(ac.destination);}ac.resume();}
+function tone(f,t,d,v,type){const o=ac.createOscillator(),a=ac.createGain();o.type=type||'triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.02);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(master);o.start(t);o.stop(t+d+.05);}
+function boom(){if(!music||!ac)return;const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(R()*2-1)*(1-i/d.length)**3;n.buffer=b;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const a=ac.createGain();a.gain.value=.18;n.connect(f).connect(a).connect(master);n.start();}
 const N={G4:392,A4:440,B4:493.9,C5:523.3,D5:587.3,E5:659.3,F5:698.5,G5:784};
 const SONG='G4 .75,G4 .25,A4 1,G4 1,C5 1,B4 2,G4 .75,G4 .25,A4 1,G4 1,D5 1,C5 2,G4 .75,G4 .25,G5 1,E5 1,C5 1,B4 1,A4 2,F5 .75,F5 .25,E5 1,C5 1,D5 1,C5 2'.split(',').map(s=>s.split(' '));
 function play(){let t=ac.currentTime+.1;SONG.forEach(([n,d])=>{tone(N[n],t,d*.55,.14);tone(N[n]*2,t,d*.3,.03,'sine');t+=d*.46;});mt=setTimeout(play,(t-ac.currentTime+1.5)*1000);}
-function setMusic(on){music=on;clearTimeout(mt);if(ac&&!on){ac.close();ac=null;}if(on){audio();play();}$('#snd').textContent='♪ Musiqa: '+(on?'yoniq':"o'chiq");$('#snd').setAttribute('aria-pressed',on);}
+function setMusic(on){music=on;clearTimeout(mt);if(ac&&!on){ac.close();ac=null;master=null;}if(on){audio();play();}$('#snd').textContent='♪ Musiqa: '+(on?'yoniq':"o'chiq");$('#snd').setAttribute('aria-pressed',on);}
 $('#snd').onclick=()=>setMusic(!music);
 
 /* salut */
@@ -130,17 +135,46 @@ function frame(ms){const f=Math.min(3,(ms-last)/16.7||1);last=ms;const t=ms/1000
  requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 
+/* mikrofon: haqiqiy puflashni aniqlash */
+let stream,mc,raf,blown=0;
+function hush(on){listening=on;if(master)master.gain.value=on?0:1;}
+function stopMic(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(mc)mc.close();stream=mc=null;hush(false);$('#meter').hidden=true;
+ $$('.candle').forEach(c=>{c.style.removeProperty('--s');c.style.removeProperty('--r');});}
+async function startMic(){const btn=$('#mic');btn.disabled=true;
+ try{mc=new(window.AudioContext||window.webkitAudioContext)();mc.resume();
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  if(cur!=='s2'||!mc||!$('.candle:not(.out)')){st.getTracks().forEach(t=>t.stop());stopMic();return;}
+  stream=st;}
+ catch(e){stopMic();btn.disabled=false;$('#cp').textContent="Mikrofon ochilmadi. Ruxsat ber yoki saytni Chrome / Safari'da och. Hozircha tugmani bos 👇";return;}
+ const an=mc.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.2;mc.createMediaStreamSource(stream).connect(an);
+ const wave=new Float32Array(an.fftSize),db=new Float32Array(an.frequencyBinCount),hz=mc.sampleRate/an.fftSize,lo=Math.ceil(60/hz),hi=Math.floor(1500/hz);
+ hush(true);btn.hidden=true;$('#meter').hidden=false;$('#cp').textContent='Endi mikrofonga qattiq pufla: puuuf! 🌬️';
+ let floor=.02,prev=performance.now();const begin=prev;blown=0;
+ (function listen(now){if(!stream)return;now=now||performance.now();const dt=Math.min(80,Math.max(0,now-prev));prev=now;
+  an.getFloatTimeDomainData(wave);an.getFloatFrequencyData(db);
+  let sum=0;for(const v of wave)sum+=v*v;const rms=Math.sqrt(sum/wave.length);
+  /* puflash - shovqin (tekis spektr), gapirish va musiqa esa alohida ohanglardan iborat */
+  let lg=0,ar=0;for(let i=lo;i<=hi;i++){const p=Math.pow(10,Math.max(-120,db[i])/10);lg+=Math.log(p);ar+=p;}
+  const n=hi-lo+1,flat=Math.exp(lg/n)/(ar/n);
+  if(now-begin<400)floor=Math.max(floor,Math.min(.05,rms));
+  const th=Math.max(.09,floor*3),noisy=flat>.12,strong=now-begin>400&&noisy&&rms>th;
+  const level=noisy?Math.min(1,rms/(th*1.6)):0;$('#meter i').style.width=level*100+'%';
+  $$('.candle:not(.out)').forEach(c=>{c.style.setProperty('--s',1-level*.45);c.style.setProperty('--r',level*(28+R()*22)+'deg');});
+  blown=strong?blown+dt:Math.max(0,blown-dt*.5);
+  if(blown>220){const left=$$('.candle:not(.out)');if(left.length){out(left[0]);blown=110;}}
+  if(stream)raf=requestAnimationFrame(listen);})();}
+
 /* sahnalar */
-function go(id){cur=id;$$('section').forEach(s=>s.classList.toggle('on',s.id===id));
+function go(id){stopMic();cur=id;$$('section').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id==='s0'){$('#gift').classList.remove('opened');opening=false;}
  if(id==='s2')candles();if(id==='s3')balloons();if(id==='s4')letter();}
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 let opening=false;
 $('#gift').onclick=()=>{if(opening)return;opening=true;if(!music)setMusic(true);$('#gift').classList.add('opened');confetti(180);show(7);setTimeout(()=>go('s1'),1300);};
 
-function candles(){$$('.candle').forEach(c=>c.remove());$('#ch').textContent="Tilak tila va shamlarni o'chir";$('#cp').textContent="Har bir shamni bos yoki hammasini birdan pufla";$('#blow').textContent='Puflash 🌬️';$('#blow').onclick=blowAll;
+function candles(){$$('.candle').forEach(c=>c.remove());$('#ch').textContent="Tilak tila va shamlarni o'chir";$('#cp').textContent="Har bir shamni bos yoki hammasini birdan pufla";$('#blow').textContent='Puflash 🌬️';$('#blow').onclick=blowAll;stopMic();const m=$('#mic');m.hidden=!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);m.disabled=false;m.onclick=startMic;
  for(let i=0;i<5;i++){const b=document.createElement('button');b.className='candle';b.setAttribute('aria-label','Sham');b.style.left=(55+i*30)+'px';b.onclick=()=>out(b);$('#cake').appendChild(b);}}
-function out(b){if(b.classList.contains('out'))return;b.classList.add('out');if(!$('.candle:not(.out)')){$('#ch').textContent='Tilaging albatta ushalsin! ✨';$('#cp').textContent='Barcha shamlar o\'chdi';$('#blow').textContent='Davom etamiz 🎈';$('#blow').onclick=()=>go('s3');confetti(160);show(6);}}
+function out(b){if(b.classList.contains('out'))return;b.classList.add('out');if(!$('.candle:not(.out)')){stopMic();$('#mic').hidden=true;$('#ch').textContent='Tilaging albatta ushalsin! ✨';$('#cp').textContent='Barcha shamlar o\'chdi';$('#blow').textContent='Davom etamiz 🎈';$('#blow').onclick=()=>go('s3');confetti(160);show(6);}}
 function blowAll(){$$('.candle:not(.out)').forEach((c,i)=>setTimeout(()=>out(c),i*160));}
 
 const WISHES=["Yuzingdan tabassum, qalbingdan quvonch hech qachon arimasin 😊","Orzularing bittalab emas, to'da-to'da bo'lib ushalsin ✨","Sog'liging mustahkam, kayfiyating doim bahordek bo'lsin 🌸","Boshlagan har bir ishingda omad senga hamroh bo'lsin 🍀","Atrofingda seni chin dildan qadrlaydigan insonlar ko'p bo'lsin 💛","Yangi yoshing eng chiroyli xotiralarga boy bo'lsin 📸"];
